@@ -1,6 +1,6 @@
 # PERSONA 5 ROYAL SPICETIFY THEME 
 
-A high-contrast **Persona 5 Royal**-inspired theme for Spotify desktop via Spicetify,
+A high-contrast **Persona 5 Royal**-inspired theme for Spotify desktop via [spicetify](https://github.com/spicetify/spicetify-cli),
 built around crimson backdrops, ink blacks, crisp whites, electric cyan highlights, asymmetric cutouts, and ransom-note display headers.
 
 ![Preview](P5preview.png)
