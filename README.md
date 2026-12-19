@@ -28,6 +28,6 @@ built around crimson backdrops, ink blacks, crisp whites, electric cyan highligh
    - **macOS:** `~/.config/spicetify/Themes/`
 3. Apply the theme via your terminal:
    ```bash
-   spicetify config current_theme "(folder's name)"
-   spicetify config color_scheme "(color scheme)"
+   spicetify config current_theme "(theme folder's name)"
+   spicetify config color_scheme Base inject_css 1 replace_colors 1 inject_theme_js 1
    spicetify apply
