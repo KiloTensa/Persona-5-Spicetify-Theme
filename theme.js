@@ -1,4 +1,6 @@
-/*
+/* ============================================================================
+ *  P5R — Persona 5 Royal · theme.js
+ *
  *  Design rules
  *   - Progressive enhancement: with this file disabled the theme still works
  *     (titles are styled by CSS; the library is clickable natively).
@@ -10,7 +12,7 @@
  *   - Leak-free: every listener / observer / timer is registered for teardown.
  *     Re-loading the script (Spicetify reload) destroys the previous instance.
  *   - No layout reads (offsetWidth, getBoundingClientRect) anywhere.
-*/
+ * ========================================================================== */
 (function P5R_BOOT() {
   'use strict';
 
@@ -66,12 +68,13 @@
     }
     window[KEY] = { destroy, config: CONFIG };
 
-    /* 
+    /* ------------------------------------------------------------------ *
+     *  1. Ransom-note titles
      *     <h1>  (kept, visually hidden, still read by screen readers)
      *     <span class="p5-ransom" aria-hidden> per-letter paper tiles </span>
      *  Invariant: a .p5-ransom exists  <=>  it directly follows a live,
      *  marked target whose data-p5r-id equals its data-p5r-for.
-     */
+     * ------------------------------------------------------------------ */
     function initRansom() {
       const NESTED = 'h1, h2[class*="title-small"], .main-entityHeader-title';
       const TARGETS = '.main-view-container :is(' + NESTED + ')';
@@ -94,21 +97,25 @@
         box.dataset.src = text;
         box.dataset.kind = kind;
         box.setAttribute('aria-hidden', 'true');
+        box.dataset.len = text.length > 32 ? 'long' : (text.length > 16 ? 'mid' : 'short');
         const frag = document.createDocumentFragment();
         let i = 0;
-        for (const ch of text) {
-          const s = document.createElement('span');
-          if (ch === ' ') {
-            s.className = 'p5-sp';
-          } else {
+        for (const word of text.split(' ')) {          // words are flex items, letters stay inside them
+          if (!word) continue;
+          const w = document.createElement('span');
+          w.className = 'p5-w';
+          for (const ch of word) {
+            const s = document.createElement('span');
             const seed = ch.codePointAt(0) + i * 7;
             s.textContent = ch;
             s.className = 'p5-ch p5-t-' + TILES[Math.floor(rnd(seed) * TILES.length)] +
               ' p5-f' + Math.floor(rnd(seed + 1) * FONTS) +
               ' p5-v' + Math.floor(rnd(seed + 2) * VARIANTS);
+            w.appendChild(s);
+            i++;
           }
-          frag.appendChild(s);
-          i++;
+          frag.appendChild(w);
+          i++;                                          // keep the collage identical to the old per-character seeding
         }
         box.appendChild(frag);
         return box;
@@ -209,10 +216,11 @@
       };
     }
 
-    /*
-     *  "MeNu: XXXX / The Phantoms" tag
+    /* ------------------------------------------------------------------ *
+     *  2. "MeNu: XXXX / The Phantoms" tag
      *     Pop animation restarts by swapping between two identical
-     *     keyframes (data-pop a/b) instead of forcing a reflow.*/
+     *     keyframes (data-pop a/b) instead of forcing a reflow.
+     * ------------------------------------------------------------------ */
     function initMenuTag() {
       const NAMES = {
         '': 'HoMe', search: 'SeaRcH', collection: 'LiBrary', playlist: 'PlayLiSt', album: 'AlBuM',
@@ -243,11 +251,12 @@
       return function dispose() { tag.remove(); };
     }
 
-    /*
-     *  Library: click fallback + active-playlist marker
+    /* ------------------------------------------------------------------ *
+     *  3. Library: click fallback + active-playlist marker
      *     Styling lives in CSS. The click handler is a safety net that
      *     runs in the BUBBLE phase, after Spotify's own handlers, and is a
-     *     no-op whenever the click hit a real control or already navigated. */
+     *     no-op whenever the click hit a real control or already navigated.
+     * ------------------------------------------------------------------ */
     function initLibrary() {
       const ROW = '.main-yourLibraryX-listItem, [data-testid="rootlist-item"]';
       const CONTROL = 'button, a, input, [role="button"], [role="menuitem"]';
