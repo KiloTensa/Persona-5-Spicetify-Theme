@@ -6,7 +6,6 @@ built around crimson backdrops, ink blacks, crisp whites, electric cyan highligh
 ![Preview](P5preview.png)
 
 ## ✨ Features
-- Custom color schemes (e.g., Dark, Red, etc.)
 - Redesigned sidebar, player bar, and cards
 - SVG artwork
 - Optimized for both fullscreen and windowed modes
