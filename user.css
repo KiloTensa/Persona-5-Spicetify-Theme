@@ -1,0 +1,533 @@
+/*
+ *  Rules
+ *   - Colours come from --p5-* tokens, which come from color.ini (--spice-*).
+ *   - Every decorative layer is a pseudo-element or background with
+ *     pointer-events:none. clip-path is NEVER put on a node that contains an
+ *     interactive control (it clips hit-testing, outlines and borders).
+ *   - Animations/transitions touch only transform and opacity.
+ *   - !important is used only where Spotify sets inline styles or hashed
+ *     classes of higher specificity. [class*="..."] hooks are collected in
+ *     section 4 / 6 so a Spotify rename is a one-place fix.
+*/
+
+/* FONTS & TOKENS*/
+@import url("https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Oswald:wght@400;500;700&family=Playfair+Display:wght@900&display=swap");
+
+:root {
+  /* palette (from color.ini; fallbacks keep the theme alive if a var is missing) */
+  --p5-red:      var(--spice-tab-active, #D8000C);
+  --p5-red-mid:  var(--spice-main, #B80008);
+  --p5-red-deep: var(--spice-sidebar, #7A0006);
+  --p5-ink:      var(--spice-card, #050505);
+  --p5-ink-2:    var(--spice-highlight, #1C0206);
+  --p5-black:    #000;
+  --p5-white:    var(--spice-text, #FFF);
+  --p5-fg-dim:   var(--spice-subtext, #F2F2F2);
+  --p5-cyan:     var(--spice-selected-row, #00E5FF);
+  --p5-yellow:   var(--spice-pressing-fg, #FFE600);
+  --p5-magenta:  var(--spice-heart, #FF0055);
+
+  /* geometry: px cuts so shapes keep the same angle at any window size */
+  --p5-cut: 10px;
+  --p5-para:   polygon(var(--p5-cut) 0, 100% 0, calc(100% - var(--p5-cut)) 100%, 0 100%);
+  --p5-plate:  polygon(10px 0, 100% 4px, calc(100% - 8px) 100%, 0 calc(100% - 4px));
+  --p5-search: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+
+  /* type: display = Anton (labels, titles) · ui = Oswald (readable at 12px) · strong = Archivo Black */
+  --p5-display: "Anton", "Oswald", Impact, "Arial Narrow", sans-serif;
+  --p5-ui:      "Oswald", "Arial Narrow", sans-serif;
+  --p5-strong:  "Archivo Black", "Anton", Impact, sans-serif;
+
+  /* motion */
+  --p5-snap: cubic-bezier(.18, .89, .32, 1.28);
+  --p5-fast: .12s;
+
+  /* misc */
+  --p5-focus: 3px solid var(--p5-cyan);
+  --p5-halftone: radial-gradient(circle, rgba(0, 0, 0, .9) 22%, transparent 24%) 0 0 / 7px 7px;
+  --p5-z-tag: 5;               /* below menus (>=1000) and modals */
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--p5-white) var(--p5-black);
+}
+
+/* GLOBAL BASE */
+*, *::before, *::after { border-radius: 0 !important; }
+
+:is(.encore-text, [data-encore-id="text"], button, input, textarea, select, [role="menuitem"], [role="tab"]) {
+  font-family: var(--p5-ui) !important;
+  letter-spacing: .01em;
+}
+/* display voice: uppercase Anton for labels */
+:is(.main-yourLibraryX-header h1, [class*="card-title"], .view-homeShortcutsGrid-name,
+    .main-trackList-trackListHeaderRow *, .x-filterBox-filterInput, .main-globalNav-searchInputText,
+    .main-globalNav-searchInputContainer input, [role="tab"], [role="menuitem"], [role="tooltip"],
+    [class*="legacy-chip__inner"], .main-trackList-rowTitle) {
+  font-family: var(--p5-display) !important;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+/* Lyrics extensions keep their own typography */
+:is(#SpicyLyricsPage, #SpicyLyricsNPVCard, .liquid-lyrics-panel) :is(.encore-text, [data-encore-id="text"], button, input) {
+  font-family: inherit !important; letter-spacing: normal; text-transform: none;
+}
+
+/* focus: always visible, never clipped (clipped shapes use an inset ring, see below) */
+:is(a, button, input, [role="button"], [role="menuitem"], [role="tab"], [tabindex]):focus-visible {
+  outline: var(--p5-focus) !important; outline-offset: 2px;
+}
+::selection { background: var(--p5-red); color: var(--p5-white); }
+
+.os-theme-spotify .os-scrollbar-handle { background: var(--p5-white) !important; border: 2px solid var(--p5-black); }
+.os-theme-spotify .os-scrollbar-track  { background: var(--p5-black) !important; }
+
+@keyframes p5-pop-tag-a { 0% { transform: scale(.6) rotate(-12deg); opacity: 0; } 60% { transform: scale(1.1) rotate(-2deg); opacity: 1; } 100% { transform: scale(1) rotate(-4deg); } }
+@keyframes p5-pop-tag-b { 0% { transform: scale(.6) rotate(-12deg); opacity: 0; } 60% { transform: scale(1.1) rotate(-2deg); opacity: 1; } 100% { transform: scale(1) rotate(-4deg); } }
+@keyframes p5-hit  { 0% { transform: scale(.97); } 100% { transform: scale(1); } }
+@keyframes p5-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* BACKDROP */
+/* painted once on a static layer that never scrolls */
+.Root__top-container, body { background: var(--p5-black) !important; }
+.Root__main-view { position: relative; isolation: isolate; background-color: var(--p5-red-mid) !important; }
+.Root__main-view::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0, 0, 0, .55) 100%),
+    repeating-conic-gradient(from 0deg at 50% 130%, rgba(0, 0, 0, .16) 0 5deg, transparent 5deg 10deg);
+}
+.Root__main-view .main-view-container,
+.main-view-container__scroll-node-child,
+.main-home-homeHeader,
+.main-entityHeader-background,
+.main-actionBar-background { background: transparent !important; }
+
+/* TOP BAR & MENU TAG */
+.Root__globalNav, #global-nav-bar { background: var(--p5-black) !important; border-bottom: 4px solid var(--p5-white); }
+
+.main-globalNav-searchInputContainer {
+  --text-base: #000; --text-subdued: #000; --text-bright-accent: #000;
+  --essential-base: #000; --essential-subdued: #000; --essential-bright-accent: #000;
+  background: var(--p5-white) !important; color: #000;
+  clip-path: var(--p5-search); padding-inline: 8px;
+}
+.main-globalNav-searchInputContainer:focus-within { background: var(--p5-cyan) !important; }
+.main-globalNav-searchInputContainer :is(input, .main-topBar-searchBar, .main-globalNav-searchInputText, .main-globalNav-searchInputTextWrapper, button) {
+  background: transparent !important; color: #000 !important; caret-color: #000;
+}
+.main-globalNav-searchInputContainer input::placeholder { color: #000 !important; opacity: .6; }
+.main-globalNav-searchInputTextWrapper kbd { background: #000 !important; color: #FFF !important; padding: 0 6px; margin-left: 4px; }
+
+.main-globalNav-navLinkActive {
+  background: var(--p5-red) !important; color: var(--p5-white) !important;
+  clip-path: var(--p5-para); padding-inline: 14px;
+}
+
+/* tag injected by theme.js; purely decorative */
+.p5-menu-tag {
+  position: fixed; top: 8px; right: 360px; z-index: var(--p5-z-tag);
+  display: flex; flex-direction: column; align-items: flex-end;
+  transform: rotate(-4deg); transform-origin: right center;
+  font-family: var(--p5-display); pointer-events: none;
+}
+.p5-menu-tag * { pointer-events: none; }
+.p5-menu-tag[data-pop="a"] { animation: p5-pop-tag-a .22s var(--p5-snap) both; }
+.p5-menu-tag[data-pop="b"] { animation: p5-pop-tag-b .22s var(--p5-snap) both; }
+.p5-menu-sub, .p5-menu-main { display: block; transform: skewX(-8deg); border: 3px solid var(--p5-white); }
+.p5-menu-sub  { font-size: 11px; padding: 1px 16px 1px 12px; background: var(--p5-white); color: #000; margin-bottom: -3px; }
+.p5-menu-main { font-size: 20px; padding: 3px 22px 3px 16px; background: var(--p5-black); color: var(--p5-white); }
+
+/* LIBRARY */
+.Root__nav-bar, .main-navBar-mainNav { background: var(--p5-red-mid) !important; }
+
+.main-yourLibraryX-libraryContainer {
+  position: relative; isolation: isolate;
+  background: linear-gradient(180deg, var(--p5-red-mid), var(--p5-red-deep)) !important;
+  border-right: 4px solid var(--p5-black);
+}
+/* artwork = --p5-joker (inlined at the end of this file); if it is ever removed the gradient above remains */
+.main-yourLibraryX-libraryContainer::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--p5-joker) center bottom / contain no-repeat;
+  opacity: .88;
+}
+.main-yourLibraryX-libraryContainer :is(.main-yourLibraryX-header, .main-yourLibraryX-libraryRootlist,
+  .main-yourLibraryX-libraryItemContainer, .os-viewport, [role="grid"], [role="presentation"]) { background: transparent !important; }
+.main-yourLibraryX-header h1 { color: var(--p5-white); text-shadow: 2px 2px 0 var(--p5-black); }
+
+/* stagger: purely visual, driven by custom properties */
+.main-yourLibraryX-listItem { --shift: 0px; --tilt: -8deg; }
+.main-yourLibraryX-listItem:is([aria-rowindex$="1"], [aria-rowindex$="3"], [aria-rowindex$="6"], [aria-rowindex$="8"]) { --shift: 5px; --tilt: -5deg; }
+.main-yourLibraryX-listItem:is([aria-rowindex$="2"], [aria-rowindex$="7"]) { --shift: 10px; --tilt: -10deg; }
+
+/* HIT-TESTING: only the decorative nodes are click-through; controls inside
+   them (hover play button, pin, etc.) and the row itself keep native events,
+   so single click opens and double click plays exactly as in stock Spotify. */
+:is(.main-yourLibraryX-listItem, [data-testid="rootlist-item"])
+  :is([class*="entityImage-imageContainer"], [class*="list-row__header"], [class*="list-row-title"], [class*="list-row-details"]) {
+  pointer-events: none !important;
+}
+:is(.main-yourLibraryX-listItem, [data-testid="rootlist-item"])
+  :is([class*="entityImage-imageContainer"], [class*="list-row__header"])
+  :is(button, a, [role="button"], button *, a *, [role="button"] *) {
+  pointer-events: auto !important;
+}
+:is(.main-yourLibraryX-listItem, [data-testid="rootlist-item"]) { cursor: pointer; }
+
+/* the row paints nothing of its own */
+.main-yourLibraryX-listItem,
+.main-yourLibraryX-listItem > [role="gridcell"],
+.main-yourLibraryX-listItem :is([data-encore-id="listRow"], [role="group"]) {
+  background: transparent !important; box-shadow: none !important;
+  --box-hover-background-color: transparent; --box-active-background-color: transparent;
+  --background-highlight: transparent; --background-press: transparent;
+  --background-tinted-base: transparent; --background-tinted-highlight: transparent; --background-tinted-press: transparent;
+}
+
+/* cover: tilted, white frame, hard black shadow */
+.main-yourLibraryX-listItem [class*="entityImage-imageContainer"] {
+  background: var(--p5-black) !important; border: 2px solid var(--p5-white);
+  box-shadow: -3px 3px 0 var(--p5-black);
+  transform: translateX(var(--shift)) rotate(var(--tilt));
+  transition: transform var(--p5-fast) var(--p5-snap);
+}
+/* name plate (the clip only shapes a click-through box) */
+.main-yourLibraryX-listItem [class*="list-row__header"]:not([class*="header-side"]) {
+  --p5-plate-bg: rgba(0, 0, 0, .86);
+  background: var(--p5-plate-bg) !important; border: 0 !important;
+  margin-left: 8px; padding: 5px 14px 5px 18px; min-width: 0;
+  transform: translateX(var(--shift)) rotate(-2deg);
+  clip-path: var(--p5-plate);
+}
+.main-yourLibraryX-listItem [class*="list-row-title"] {
+  display: block; min-width: 0; padding: 2px 3px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--p5-white) !important; font-family: var(--p5-display) !important; text-transform: uppercase;
+  font-size: 17px; line-height: 1.25; letter-spacing: .05em;
+  -webkit-text-stroke: 4px var(--p5-black); paint-order: stroke fill;   /* one outline, not 8 shadows */
+}
+.main-yourLibraryX-listItem [class*="list-row-details"] { color: var(--p5-white) !important; font-size: 11px; }
+
+/* current playlist: white plate, red bar */
+.main-yourLibraryX-listItem[data-p5r-active="true"] [class*="list-row__header"]:not([class*="header-side"]),
+.main-yourLibraryX-listItem[aria-selected="true"]   [class*="list-row__header"]:not([class*="header-side"]) {
+  background: linear-gradient(90deg, var(--p5-red) 0 6px, var(--p5-white) 6px) !important;
+}
+/* hover / keyboard focus: cyan plate, black type (13:1) */
+.main-yourLibraryX-listItem:is(:hover, :has(:focus-visible)) [class*="list-row__header"]:not([class*="header-side"]) {
+  background: linear-gradient(90deg, var(--p5-red) 0 6px, var(--p5-white) 6px 8px, var(--p5-cyan) 8px) !important;
+}
+.main-yourLibraryX-listItem:is([data-p5r-active="true"], [aria-selected="true"], :hover, :has(:focus-visible)) :is([class*="list-row-title"], [class*="list-row-details"]) {
+  color: #000 !important; -webkit-text-stroke: 0; text-shadow: none;
+}
+.main-yourLibraryX-listItem:is([data-p5r-active="true"], [aria-selected="true"], :hover, :has(:focus-visible)) [class*="entityImage-imageContainer"] {
+  border-color: var(--p5-cyan); box-shadow: -4px 4px 0 var(--p5-red);
+  transform: translateX(var(--shift)) rotate(var(--tilt)) scale(1.08);
+}
+
+/* FILTERS, CHIPS, SORT */
+.x-filterBox-filterInputContainer {
+  background: var(--p5-ink) !important; border: 2px solid var(--p5-white);
+  clip-path: var(--p5-search); padding-inline: 6px;
+}
+.x-filterBox-filterInputContainer:focus-within { border-color: var(--p5-cyan); }
+.x-filterBox-filterInput { background: transparent !important; color: var(--p5-white) !important; caret-color: var(--p5-cyan); }
+.x-filterBox-filterInput::placeholder { color: var(--p5-fg-dim) !important; opacity: .8; }
+.x-filterBox-searchIcon, .x-filterBox-expandButton { color: var(--p5-white) !important; }
+
+:is(.x-sortBox-sortDropdown, [class*="sortBox-sortDropdown"]) {
+  --text-base: var(--p5-white); --text-subdued: var(--p5-white);
+  background: var(--p5-ink) !important; color: var(--p5-white) !important;
+  border: 2px solid var(--p5-white); padding-inline: 10px;
+}
+:is(.x-sortBox-sortDropdown, [class*="sortBox-sortDropdown"]):hover { background: var(--p5-white) !important; color: #000 !important; --text-base: #000; --text-subdued: #000; }
+
+[class*="legacy-chip__inner"] {
+  background: var(--p5-black) !important; color: var(--p5-white) !important;
+  clip-path: var(--p5-para); padding: 6px 16px;
+}
+[class*="legacy-chip__inner"]:hover { background: var(--p5-white) !important; color: #000 !important; }
+[class*="legacy-chip__inner--selected"] { background: var(--p5-cyan) !important; color: #000 !important; }
+:is([class*="legacy-chip__inner"]):focus-visible { outline-offset: -4px !important; }
+
+/* CARDS & SHELVES */
+/* One ink surface, three explicit states. Spotify's own tinted / elevated
+   tokens are pinned so no child can fall back to white or to ink-on-ink. */
+:is([data-carousel-gridlist-item] [data-carousel-item="true"], .main-card-cardContainer, .main-card-card,
+    .Card, .encore-card, [data-encore-id="card"], [data-testid="card"]) {
+  --background-base: var(--p5-ink);             --background-highlight: var(--p5-ink-2);          --background-press: var(--p5-ink-2);
+  --background-elevated-base: var(--p5-ink);    --background-elevated-highlight: var(--p5-ink-2); --background-elevated-press: var(--p5-ink-2);
+  --background-tinted-base: var(--p5-ink);      --background-tinted-highlight: var(--p5-ink-2);   --background-tinted-press: var(--p5-ink-2);
+  --text-base: var(--p5-white); --text-subdued: var(--p5-fg-dim); --text-bright-accent: var(--p5-white);
+  --essential-base: var(--p5-white); --essential-subdued: var(--p5-fg-dim);
+  background-color: var(--p5-ink) !important; color: var(--p5-white);
+}
+:is([data-carousel-gridlist-item] [data-carousel-item="true"], .main-card-cardContainer, .main-card-card,
+    .Card, .encore-card, [data-encore-id="card"], [data-testid="card"]):is(:hover, :has(:focus-visible)) {
+  background-color: var(--p5-ink-2) !important; color: var(--p5-white);
+}
+/* text in every state (buttons keep their own colours) */
+:is([data-carousel-gridlist-item] [data-carousel-item="true"], .main-card-cardContainer, .main-card-card,
+    .Card, .encore-card, [data-encore-id="card"], [data-testid="card"])
+  :is(a, p, span, h2, h3, [data-encore-id="text"]):not(:is(button, [role="button"], [data-testid="play-button"]) *) {
+  color: var(--p5-white) !important;
+}
+
+/* frame = the carousel item itself, so cards without an inner .Card (music videos) are framed too */
+[data-carousel-gridlist-item] [data-carousel-item="true"] {
+  border: 3px solid var(--p5-white) !important; padding: 0; transform: rotate(-.6deg);
+}
+[data-carousel-gridlist-item]:nth-child(even) [data-carousel-item="true"] { transform: rotate(.6deg); }
+[data-carousel-gridlist-item] [data-carousel-item="true"]:is(:hover, :has(:focus-visible)) { border-color: var(--p5-cyan) !important; }
+[data-carousel-gridlist-item] [data-carousel-item="true"]:not(:has(.main-card-cardContainer, .Card, [data-encore-id="card"])) { padding: 8px; } /* music videos */
+:is(.main-card-cardContainer, .main-card-card, .Card, .encore-card, [data-encore-id="card"], [data-testid="card"]) { padding: 12px !important; }
+[data-carousel-gridlist-item] [data-carousel-item="true"] :is(.main-card-cardContainer, .Card, [data-encore-id="card"]) { background-color: transparent !important; }
+
+[class*="card-title"] { color: var(--p5-white) !important; }
+.main-cardImage-imageWrapper { background: var(--p5-black); overflow: hidden; }
+.main-cardImage-imageWrapper img { transition: transform .16s ease-out; }
+:is(.main-card-cardContainer, .Card, [data-encore-id="card"]):hover .main-cardImage-imageWrapper img { transform: scale(1.04); }
+
+/* card play button: white frame (::before) + red face (::after); icon stays on top */
+:is(.main-card-PlayButtonContainer, .view-homeShortcutsGrid-PlayButtonContainer) [data-encore-id="buttonPrimary"] {
+  --p5-cut: 7px; --p5-btn-bg: var(--p5-white); color: var(--p5-white) !important;
+}
+:is(.main-card-PlayButtonContainer, .view-homeShortcutsGrid-PlayButtonContainer) [data-encore-id="buttonPrimary"]::after {
+  content: ""; position: absolute; inset: 3px; z-index: -1; pointer-events: none;
+  background: var(--p5-red); clip-path: var(--p5-para);
+}
+:is(.main-card-PlayButtonContainer, .view-homeShortcutsGrid-PlayButtonContainer) [data-encore-id="buttonPrimary"]:is(:hover, :focus-visible)::after { background: var(--p5-cyan); }
+:is(.main-card-PlayButtonContainer, .view-homeShortcutsGrid-PlayButtonContainer) [data-encore-id="buttonPrimary"]:is(:hover, :focus-visible) { color: #000 !important; }
+
+/* "Show all" */
+[class*="legacy-list-row"] a[href^="/section"] span {
+  background: var(--p5-white); color: #000 !important; padding: 2px 12px; clip-path: var(--p5-para);
+}
+[class*="legacy-list-row"] a[href^="/section"]:is(:hover, :focus-visible) span { background: var(--p5-red); color: var(--p5-white) !important; }
+
+/* HOME SHORTCUTS */
+/* outer node (stable, receives :hover) = white frame; inner = colour */
+.view-homeShortcutsGrid-shortcut {
+  display: flex; padding: 3px; background: var(--p5-white) !important;
+  clip-path: polygon(0 0, 100% 5px, calc(100% - 8px) 100%, 0 calc(100% - 5px));
+}
+.view-homeShortcutsGrid-draggable {
+  flex: 1 1 auto; min-width: 0; background: var(--p5-black);
+  clip-path: polygon(0 0, 100% 4px, calc(100% - 6px) 100%, 0 calc(100% - 4px));
+}
+.view-homeShortcutsGrid-name { color: var(--p5-white); }
+.view-homeShortcutsGrid-nameWrapper { padding-right: 52px; box-sizing: border-box; }
+.view-homeShortcutsGrid-shortcut:is(:hover, :has(:focus-visible)) .view-homeShortcutsGrid-draggable { background: var(--p5-cyan); animation: p5-hit .14s var(--p5-snap); }
+.view-homeShortcutsGrid-shortcut:is(:hover, :has(:focus-visible)) .view-homeShortcutsGrid-name { color: #000 !important; }
+.view-homeShortcutsGrid-shortcut .view-homeShortcutsGrid-PlayButtonContainer { opacity: 0; inset-inline-end: 14px; }
+.view-homeShortcutsGrid-shortcut:is(:hover, :focus-within) .view-homeShortcutsGrid-PlayButtonContainer { opacity: 1; }
+.view-homeShortcutsGrid-shortcut:has(:focus-visible) { outline: var(--p5-focus); outline-offset: 2px; clip-path: none; }
+
+/* TITLES (ransom note) */
+/* CSS-only baseline: works with theme.js disabled */
+.main-view-container :is(h1, h2[class*="title-small"]) {
+  font-family: var(--p5-display) !important; text-transform: uppercase;
+  color: var(--p5-white); text-shadow: 3px 3px 0 var(--p5-black);
+}
+/* original title stays in the DOM (a11y, Spotify text-fit); only the paper collage is seen */
+.p5-has-ransom {
+  position: absolute !important; inline-size: 1px; block-size: 1px; margin: -1px !important; padding: 0 !important;
+  overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important;
+}
+.p5-ransom { display: none; flex-wrap: wrap; align-items: center; gap: 4px 2px; max-inline-size: 100%; margin: 8px 0 12px; font-size: clamp(22px, 3vw, 36px); line-height: 1; }
+.p5-has-ransom + .p5-ransom { display: inline-flex; }             /* orphans never show */
+.p5-ransom + .p5-ransom { display: none; }                         /* never two in a row */
+.p5-ransom[data-kind="hero"]    { font-size: clamp(34px, 5vw, 64px); gap: 6px 3px; }
+.p5-ransom[data-kind="section"] { font-size: 22px; margin-block: 4px 8px; }
+.p5-ch { display: inline-block; padding: 0 .1em; line-height: 1.05; box-shadow: 3px 3px 0 var(--p5-black); text-transform: none; }
+.p5-sp { display: inline-block; inline-size: .35em; }
+.p5-t-white { background: var(--p5-white); color: #000; }
+.p5-t-black { background: var(--p5-black); color: var(--p5-white); }
+.p5-t-red   { background: var(--p5-red); color: var(--p5-white); outline: 2px solid var(--p5-white); outline-offset: -2px; }
+.p5-f0 { font-family: "Anton", Impact, sans-serif; }
+.p5-f1 { font-family: "Archivo Black", Impact, sans-serif; }
+.p5-f2 { font-family: "Oswald", Impact, sans-serif; font-weight: 700; }
+.p5-f3 { font-family: "Playfair Display", Georgia, serif; font-weight: 900; }
+.p5-v0 { transform: rotate(-5deg) translateY(-2px); font-size: .92em; }
+.p5-v1 { transform: rotate(3deg)  translateY(1px);  font-size: 1.08em; }
+.p5-v2 { transform: rotate(-2deg) translateY(2px);  font-size: 1em; }
+.p5-v3 { transform: rotate(5deg)  translateY(-1px); font-size: .9em; }
+.p5-v4 { transform: rotate(-4deg) translateY(1px);  font-size: 1.18em; }
+.p5-v5 { transform: rotate(2deg)  translateY(-2px); font-size: 1.02em; }
+.p5-v6 { transform: rotate(-6deg) translateY(0);    font-size: .95em; }
+.p5-v7 { transform: rotate(4deg)  translateY(2px);  font-size: 1.12em; }
+
+.main-entityHeader-container, [data-testid="playlist-page"] .main-entityHeader-container {
+  background-image: var(--p5-halftone) !important; background-color: rgba(0, 0, 0, .35) !important;
+}
+.main-entityHeader-container :is(.main-entityHeader-subtitle, .main-entityHeader-metaData, [data-encore-id="text"]) { color: var(--p5-white); text-shadow: 1px 1px 0 var(--p5-black); }
+
+/*  TRACKLIST */
+/* The row is NOT transformed: only a ::before paper strip is skewed, so text
+   stays crisp, nothing is clipped and hover can't move the row under the cursor. */
+.main-trackList-trackListRow {
+  --p5-row-bg: var(--p5-ink); --p5-row-shadow: transparent;
+  --text-base: var(--p5-white); --text-subdued: var(--p5-fg-dim); --text-bright-accent: var(--p5-yellow);
+  position: relative; isolation: isolate; margin-block: 3px;
+  background: transparent !important; border: 0 !important; color: var(--p5-white);
+}
+.main-trackList-trackListRow::before {
+  content: ""; position: absolute; inset: 0 8px; z-index: -1; pointer-events: none;
+  background: var(--p5-row-bg); transform: skewX(-6deg); box-shadow: 5px 5px 0 var(--p5-row-shadow);
+}
+.main-trackList-rowSectionIndex { font-family: var(--p5-display) !important; font-size: 22px !important; color: var(--p5-yellow) !important; }
+
+/* hover / keyboard focus: cyan strip, black text */
+.main-trackList-trackListRow:is(:hover, :has(:focus-visible)) {
+  --p5-row-bg: var(--p5-cyan); color: #000;
+  --text-base: #000; --text-subdued: #000; --text-bright-accent: #000;
+}
+.main-trackList-trackListRow:is(:hover, :has(:focus-visible)) * { color: #000 !important; }
+
+/* selected or playing (declared after hover so it wins) */
+.main-trackList-trackListRow:is([aria-selected="true"], .main-trackList-selected, .main-trackList-active, :has(.main-trackList-playingIcon)),
+[aria-selected="true"] > .main-trackList-trackListRow {
+  --p5-row-bg: var(--p5-red); --p5-row-shadow: var(--p5-white); color: var(--p5-white);
+  --text-base: var(--p5-white); --text-subdued: var(--p5-white); --text-bright-accent: var(--p5-white);
+}
+.main-trackList-trackListRow:is([aria-selected="true"], .main-trackList-selected, .main-trackList-active, :has(.main-trackList-playingIcon)) *,
+[aria-selected="true"] > .main-trackList-trackListRow * { color: var(--p5-white) !important; text-shadow: 2px 2px 0 var(--p5-black); }
+.main-trackList-trackListRow:is([aria-selected="true"], .main-trackList-selected, .main-trackList-active, :has(.main-trackList-playingIcon)):hover { --p5-row-shadow: var(--p5-cyan); }
+.main-trackList-trackListRow:is([aria-selected="true"], .main-trackList-selected, .main-trackList-active, :has(.main-trackList-playingIcon)) .main-trackList-rowSectionIndex {
+  color: #000 !important; text-shadow: none; font-size: 30px !important;
+}
+
+/* column header: ink, white type, white rule with red offset */
+:is(.main-trackList-trackListHeader, [data-testid="tracklist-header"]) { background: var(--p5-ink) !important; }
+.main-trackList-trackListHeaderRow {
+  --text-base: var(--p5-white); --text-subdued: var(--p5-white);
+  background: var(--p5-ink) !important; color: var(--p5-white) !important;
+  border-bottom: 3px solid var(--p5-white) !important; box-shadow: 0 3px 0 var(--p5-red);
+}
+.main-trackList-trackListHeaderRow * { color: var(--p5-white) !important; }
+.main-trackList-trackListHeaderRow button:is(:hover, :focus-visible) { background: var(--p5-white) !important; }
+.main-trackList-trackListHeaderRow button:is(:hover, :focus-visible) * { color: #000 !important; }
+.main-trackList-trackListHeaderRow .main-trackList-rowSectionIndex { color: var(--p5-yellow) !important; font-size: 18px !important; }
+
+/* BUTTONS */
+/* The shape is a ::before layer on the <button>; the button's own children
+   (icon wrapper, label) are never painted or clipped, so icons keep their size. */
+:is([data-encore-id="buttonPrimary"], [data-testid="play-button"], .main-playButton-PlayButton button) {
+  --p5-btn-bg: var(--p5-cyan); --p5-cut: 8px;
+  position: relative; isolation: isolate;
+  background: transparent !important; color: #000 !important;
+}
+:is([data-encore-id="buttonPrimary"], [data-testid="play-button"], .main-playButton-PlayButton button)::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--p5-btn-bg); clip-path: var(--p5-para);
+}
+:is([data-encore-id="buttonPrimary"], [data-testid="play-button"], .main-playButton-PlayButton button) > span {
+  background: transparent !important; color: inherit !important; clip-path: none !important;
+}
+:is([data-encore-id="buttonPrimary"], [data-testid="play-button"], .main-playButton-PlayButton button):hover { --p5-btn-bg: var(--p5-white); }
+[data-testid="play-button"]:hover, .main-playButton-PlayButton button:hover { --p5-btn-bg: var(--p5-yellow); }
+:is([data-encore-id="buttonPrimary"], [data-testid="play-button"]):active { --p5-btn-bg: var(--p5-yellow); transform: translate(1px, 1px); }
+[data-encore-id="buttonPrimary"]:is(:disabled, [aria-disabled="true"]) { --p5-btn-bg: var(--spice-button-disabled, #6E6E6E); }
+
+/* NOW-PLAYING */
+/* zigzag border, two px-based layers with a constant 4px offset; the real
+   content is unclipped, so nothing is cut at any width */
+.Root__now-playing-bar { background: transparent !important; }
+.main-nowPlayingBar-container { position: relative; isolation: isolate; background: transparent !important; padding-top: 0 !important; }
+.main-nowPlayingBar-container::before, .main-nowPlayingBar-container::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+}
+.main-nowPlayingBar-container::before { background: var(--p5-white); clip-path: polygon(0 0px, 36% 0, 100% 0, 100% 100%, 0 100%); }
+.main-nowPlayingBar-container::after  { background: var(--p5-black); clip-path: polygon(0 4px, 36% 4px, 100% 4px, 100% 100%, 0 100%); }
+.main-nowPlayingBar-nowPlayingBar { background: transparent !important; box-sizing: border-box; height: 100%; padding-top: 12px; }
+
+.main-nowPlayingWidget-coverArt .cover-art, .main-nowPlayingBar-left .cover-art {
+  transform: rotate(-4deg); outline: 3px solid var(--p5-white); border: 3px solid var(--p5-black); box-shadow: 5px 5px 0 var(--p5-red);
+}
+.main-trackInfo-overlay :is(a, span) { font-family: var(--p5-display) !important; text-transform: uppercase; color: var(--p5-white) !important; }
+.main-trackInfo-artists a { color: var(--p5-yellow) !important; }
+
+.player-controls button { color: var(--p5-white) !important; }
+.player-controls button:hover { color: var(--p5-cyan) !important; transform: scale(1.12); }
+button[data-testid="control-button-playpause"] {
+  background: var(--p5-white) !important; color: var(--p5-red) !important; min-inline-size: 40px; clip-path: var(--p5-para);
+}
+button[data-testid="control-button-playpause"]:hover { background: var(--p5-cyan) !important; color: #000 !important; transform: none; }
+button[data-testid="control-button-playpause"]:focus-visible { outline-offset: -4px !important; }
+.main-nowPlayingBar-extraControls button[data-active="true"] { color: var(--p5-cyan) !important; }
+:is(.main-nowPlayingBar-extraControls button, #liquid-lyrics-button) { color: var(--p5-white) !important; }
+:is(.main-nowPlayingBar-extraControls button, #liquid-lyrics-button):hover { color: var(--p5-cyan) !important; }
+
+.progress-bar { --fg-color: var(--p5-cyan) !important; --bg-color: var(--p5-white) !important; --is-active-fg-color: var(--p5-red) !important; }
+.x-progressBar-progressBarBg { height: 10px !important; background: var(--p5-white) !important; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+:is(.x-progressBar-fillColor, .x-progressBar-progressFillColor) { background: var(--p5-cyan) !important; }
+.playback-progressbar:hover :is(.x-progressBar-fillColor, .x-progressBar-progressFillColor) { background: var(--p5-red) !important; }
+.progress-bar__slider { background: var(--p5-white) !important; inline-size: 14px !important; block-size: 14px !important; transform: rotate(45deg); border: 2px solid var(--p5-black); }
+:is([data-testid="playback-position"], [data-testid="playback-duration"]) { font-family: var(--p5-display) !important; color: var(--p5-white) !important; }
+
+/*RIGHT SIDEBAR / QUEUE */
+:is(.Root__right-sidebar, #Desktop_PanelContainer_Id) { background: var(--p5-black) !important; border-left: 4px solid var(--p5-white); }
+.Root__right-sidebar [role="tab"][aria-selected="true"] { background: var(--p5-red) !important; color: var(--p5-white) !important; clip-path: var(--p5-para); }
+.Root__right-sidebar [role="tab"]:focus-visible { outline-offset: -4px !important; }
+.main-nowPlayingView-headerContainerV2 button { color: var(--p5-white) !important; position: relative; z-index: 2; }
+.main-nowPlayingView-headerTextWrapperWrapper { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/*  MENUS, TOOLTIPS, MODALS */
+/* no clip-path here: it cut the border and shadow */
+:is([role="menu"], #context-menu, [data-testid="context-menu"]) {
+  --text-base: var(--p5-white); --text-subdued: var(--p5-white);
+  background: var(--p5-black) !important; border: 3px solid var(--p5-white) !important; box-shadow: 6px 6px 0 var(--p5-red) !important;
+  animation: p5-fade .08s ease-out;
+}
+:is([role="menuitem"], [role="menu"] button) { color: var(--p5-white) !important; }
+:is([role="menuitem"], [role="menu"] button):is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--p5-cyan) !important; color: #000 !important; --text-base: #000; --text-subdued: #000; }
+:is([role="menuitem"], [role="menu"] button):is(:hover, :focus-visible, [aria-expanded="true"]) :is(span, p, svg, [data-encore-id="text"]) { color: #000 !important; fill: currentColor; }
+:is([role="menuitem"], [role="menu"] button):focus-visible { outline-offset: -4px !important; }
+
+[role="tooltip"] {
+  background: var(--p5-white) !important; color: #000 !important; border: 3px solid var(--p5-black) !important;
+  box-shadow: 4px 4px 0 var(--p5-black) !important; --text-base: #000; --text-subdued: #000;
+}
+
+/* Spotify dialogs only; extension popups are left alone */
+:is(.GenericModal, .ReactModal__Content, [role="dialog"]):not(#SpicyLyricsPage *, [class*="liquid-lyrics"], [class*="SpicyLyrics"]) {
+  background: var(--p5-black) !important; border: 3px solid var(--p5-white) !important; box-shadow: 8px 8px 0 var(--p5-red) !important;
+  --text-base: var(--p5-white); --text-subdued: var(--p5-fg-dim);
+}
+
+
+/* Spicy Lyrics paints its own animated background and lines, it only set a
+   fallback colour (no shorthand, no !important) and skin its chrome */
+:is(#SpicyLyricsPage, .SpicyLyricsPage) { background-color: var(--p5-red-deep); --spice-main: var(--p5-red); }
+#SpicyLyricsPage :is(.ContentBox, .NowBar) { background: var(--p5-black) !important; border: 3px solid var(--p5-white); box-shadow: 6px 6px 0 var(--p5-black); }
+#SpicyLyricsPage :is(.NowBar .Header .MediaImage, .NowBar img) {
+  transform: rotate(-4deg); outline: 3px solid var(--p5-white); border: 3px solid var(--p5-black); box-shadow: 5px 5px 0 var(--p5-cyan);
+}
+#SpicyLyricsPage .NowBar .Header .Metadata .SongName { color: var(--p5-white) !important; }
+#SpicyLyricsPage .NowBar .Header .Metadata .Artists  { color: var(--p5-yellow) !important; }
+#SpicyLyricsPage .ViewControls :is(button, .Button) { background: var(--p5-black) !important; color: var(--p5-white) !important; }
+#SpicyLyricsPage .ViewControls button:is(:hover, :focus-visible) { background: var(--p5-cyan) !important; color: #000 !important; }
+.SpicyLyrics_PlaybarButton { color: var(--p5-white) !important; }
+.SpicyLyrics_PlaybarButton:is(:hover, [data-active="true"]) { color: var(--p5-cyan) !important; transform: scale(1.12); }
+
+.liquid-lyrics-panel .liquid-lyrics-title { font-family: var(--p5-display) !important; text-transform: uppercase; }
+:is(.liquid-lyrics-control-pill, .liquid-lyrics-song-card) {
+  background: var(--p5-black) !important; border: 3px solid var(--p5-white) !important; box-shadow: 5px 5px 0 var(--p5-red) !important;
+}
+:is(.ll-song-card-btn, .ll-control-btn):is(:hover, :focus-visible) { color: var(--p5-cyan) !important; transform: scale(1.1); }
+
+/* MOTION */
+@media (max-width: 1150px) {
+  .p5-menu-tag { display: none; }
+  .p5-ransom[data-kind="hero"] { font-size: clamp(28px, 6vw, 44px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  :is(.player-controls button, .SpicyLyrics_PlaybarButton, .ll-control-btn, .ll-song-card-btn):hover { transform: none; }
+}
+
+
+/* joker-menu.svg inlined as ONE token. Spicetify does not serve loose files from
+   the theme folder, so url("./joker-menu.svg") 404s. Keep this block last. */
+:root { --p5-joker: url("data:image/svg+xml,%3Csvg version='1.0' xmlns='http://www.w3.org/2000/svg' width='1292.000000pt' height='3350.000000pt' viewBox='0 0 1292.000000 3350.000000' preserveAspectRatio='xMidYMid meet'%3E %3Cg transform='translate(0.000000,3350.000000) scale(0.100000,-0.100000)' fill='%23000000' stroke='none'%3E %3Cpath d='M0 32996 c0 -481 1 -505 18 -510 10 -4 44 -30 74 -59 61 -58 87 -114 132 -287 53 -205 111 -564 141 -875 4 -33 8 -67 10 -75 5 -17 33 -312 41 -435 3 -44 8 -83 10 -86 3 -6 27 -326 40 -529 2 -41 8 -122 14 -180 5 -58 12 -184 15 -280 5 -124 12 -194 25 -240 24 -82 72 -341 99 -525 32 -218 53 -367 57 -400 28 -216 35 -267 39 -278 3 -6 14 -73 25 -147 43 -293 96 -500 230 -895 34 -99 68 -202 76 -230 7 -27 25 -88 38 -135 56 -197 90 -319 106 -385 10 -38 42 -160 70 -270 28 -110 62 -243 75 -295 12 -52 37 -153 54 -225 79 -319 91 -374 97 -430 3 -33 8 -63 10 -66 3 -6 30 -273 40 -403 3 -39 7 -77 10 -85 2 -7 11 -100 19 -205 9 -105 20 -238 25 -296 5 -58 16 -188 25 -290 8 -102 19 -237 25 -300 6 -63 17 -196 25 -295 61 -748 83 -882 187 -1115 135 -302 371 -441 530 -312 126 101 255 399 373 862 20 80 43 165 50 190 23 76 54 235 62 317 10 98 10 640 1 789 -4 61 -12 149 -17 195 -36 283 -40 349 -40 564 0 298 41 770 62 715 3 -8 18 -60 32 -115 68 -256 135 -434 160 -428 5 1 20 85 32 185 26 213 53 351 94 492 17 56 33 135 36 178 5 66 3 81 -15 110 -23 36 -58 58 -95 58 -37 0 -228 48 -304 77 -76 29 -208 111 -206 128 2 15 4 16 283 116 82 30 326 151 398 198 35 23 116 85 180 139 64 54 177 147 251 206 73 59 143 116 155 126 40 35 262 217 421 347 88 72 174 142 190 157 17 15 53 39 80 55 91 51 165 142 165 203 0 12 16 82 34 153 76 291 129 494 200 770 64 248 193 712 282 1015 46 155 106 362 190 650 33 112 61 208 90 300 13 41 30 100 38 130 73 279 93 324 394 925 319 636 318 634 443 705 116 65 328 140 397 140 140 0 291 -166 409 -450 17 -41 34 -84 37 -94 10 -28 20 -10 38 69 15 64 29 119 103 430 13 55 49 208 80 340 30 132 61 265 69 295 13 49 70 292 81 347 3 11 8 28 11 37 6 15 -323 16 -3810 16 l-3816 0 0 -504z'/%3E %3Cpath d='M8670 33492 c0 -4 21 -17 48 -30 26 -12 92 -46 147 -75 55 -29 156 -83 225 -119 249 -131 285 -150 304 -160 16 -9 -7 -36 -187 -216 -113 -114 -277 -280 -364 -369 -87 -89 -351 -358 -588 -598 l-430 -437 -6 -171 c-11 -297 -10 -487 2 -487 6 0 61 51 121 113 61 61 264 268 452 458 1517 1536 1845 1871 1846 1884 0 6 -15 17 -32 24 -43 19 -177 81 -306 142 l-103 49 -565 0 c-310 0 -564 -3 -564 -8z'/%3E %3Cpath d='M10940 33496 c0 -3 20 -15 45 -27 l46 -23 -55 -55 c-29 -31 -67 -70 -82 -87 -16 -17 -148 -154 -294 -304 -146 -151 -281 -290 -300 -310 -19 -20 -141 -145 -270 -279 -129 -133 -257 -266 -284 -294 -47 -49 -447 -462 -727 -752 -70 -71 -152 -157 -184 -190 -31 -33 -111 -115 -177 -183 l-120 -123 -111 -45 c-62 -25 -121 -49 -132 -54 -33 -14 -288 -116 -325 -130 -19 -7 -39 -17 -44 -22 -22 -18 -43 -5 -71 42 -16 28 -33 50 -38 50 -11 0 -4 -520 6 -537 5 -8 15 -8 35 2 35 17 362 155 367 155 3 0 28 11 57 24 29 14 114 50 188 81 74 31 155 66 180 77 25 11 59 26 75 33 17 7 84 35 150 64 66 28 123 51 127 51 6 0 73 29 183 80 22 10 103 44 180 76 77 32 145 62 152 67 7 5 13 31 15 59 l3 50 70 23 c39 12 117 37 175 55 58 18 152 48 210 66 58 18 179 56 270 84 161 51 320 109 430 158 30 13 64 28 75 32 11 5 40 18 65 28 171 74 380 162 384 162 3 0 44 18 91 40 47 22 92 40 99 40 6 0 16 4 21 9 6 5 73 34 150 66 77 32 158 66 180 75 167 75 300 130 312 130 10 0 13 -20 13 -80 0 -60 3 -80 13 -80 13 0 91 23 132 39 11 5 59 20 107 35 71 22 89 31 93 49 2 12 18 78 34 147 17 69 42 177 56 240 15 63 31 128 36 144 13 41 1 47 -46 26 -22 -9 -60 -25 -85 -35 -25 -10 -60 -24 -78 -32 -19 -8 -35 -13 -37 -11 -2 1 1 64 6 138 5 74 15 252 23 395 9 143 18 285 20 315 3 30 8 99 11 153 l5 97 -233 0 -234 0 -7 -117 c-22 -379 -27 -487 -41 -763 -8 -168 -17 -330 -21 -360 l-6 -56 -137 -54 c-75 -30 -153 -62 -173 -72 -42 -20 -52 -9 -14 15 30 20 33 40 45 317 6 124 15 302 21 395 5 94 14 253 20 355 6 102 12 220 15 263 l4 77 -334 0 c-184 0 -335 -2 -335 -4z m229 -381 c-4 -82 -10 -208 -14 -280 -7 -152 -23 -367 -27 -370 -33 -23 -968 -731 -1365 -1032 -185 -140 -194 -146 -323 -197 -136 -55 -310 -126 -347 -142 -17 -8 -34 -14 -37 -14 -3 0 -30 -11 -60 -25 -30 -14 -60 -25 -65 -25 -6 0 244 253 556 563 1665 1651 1688 1674 1689 1673 0 -1 -3 -68 -7 -151z'/%3E %3Cpath d='M12662 33491 c2 -4 20 -28 40 -52 20 -24 52 -63 70 -85 98 -123 140 -174 144 -174 2 0 4 72 4 160 l0 160 -131 0 c-72 0 -129 -4 -127 -9z'/%3E %3Cpath d='M7785 33390 c-11 -18 -138 -541 -132 -546 9 -9 119 -54 131 -54 28 0 17 -21 -47 -89 -114 -119 -157 -168 -157 -178 0 -6 18 -44 39 -84 48 -89 75 -159 116 -302 l32 -108 354 362 c195 198 394 402 442 451 73 74 86 93 75 103 -7 7 -62 38 -123 70 -60 32 -132 70 -160 85 -27 15 -79 43 -115 62 -36 20 -92 50 -125 68 -33 18 -96 52 -140 75 -44 23 -102 54 -129 69 -56 30 -53 29 -61 16z'/%3E %3Cpath d='M12636 32683 c-18 -323 -28 -490 -36 -593 -4 -63 -4 -119 0 -123 4 -5 43 3 86 17 43 14 113 36 154 49 l75 24 3 210 2 211 -131 154 c-72 84 -135 154 -139 156 -5 2 -11 -46 -14 -105z'/%3E %3Cpath d='M12595 31721 c-176 -60 -327 -111 -335 -114 -8 -3 -40 -13 -70 -22 -30 -9 -64 -20 -75 -25 -11 -5 -99 -34 -195 -65 -96 -32 -218 -72 -270 -90 -52 -18 -495 -167 -985 -330 -489 -163 -902 -302 -917 -308 -23 -10 -28 -18 -28 -48 0 -20 2 -38 5 -41 4 -3 24 -2 47 4 22 5 52 11 67 13 14 2 62 12 106 21 44 9 98 18 120 21 22 3 44 9 49 14 6 5 22 9 37 9 14 0 60 7 100 15 41 9 128 27 194 40 66 14 174 36 240 49 66 13 137 27 158 31 l39 6 -77 -148 c-43 -81 -110 -211 -150 -288 -160 -307 -194 -378 -189 -387 4 -6 41 -26 83 -45 42 -20 110 -51 151 -71 170 -79 241 -112 245 -112 3 0 46 -20 97 -45 51 -25 97 -45 102 -45 11 0 7 26 -78 495 -74 402 -77 428 -65 436 7 4 56 22 108 40 53 17 107 36 121 42 129 52 165 57 202 27 51 -40 118 -169 189 -365 93 -254 159 -584 159 -794 0 -45 3 -81 8 -81 4 0 32 55 62 123 l55 122 -6 95 c-10 146 -10 375 1 473 25 239 121 368 256 342 77 -14 190 -182 253 -375 30 -91 77 -348 96 -516 3 -27 10 -71 15 -99 22 -117 32 -406 19 -581 -11 -153 -11 -184 6 -310 10 -76 22 -144 27 -150 6 -8 57 6 176 50 l167 62 3 569 2 569 -31 155 c-35 171 -51 226 -76 253 -21 24 -38 23 -63 -4 -25 -27 -27 -112 -4 -243 8 -49 24 -143 34 -208 10 -65 21 -125 24 -135 3 -9 15 -75 26 -147 11 -71 33 -204 49 -293 19 -113 25 -165 17 -167 -6 -2 -49 -15 -95 -30 -45 -14 -88 -24 -94 -22 -7 2 -19 50 -28 108 -9 57 -31 183 -48 279 -17 96 -42 238 -56 315 -13 77 -37 217 -54 310 -83 466 -111 631 -111 649 0 10 28 23 84 40 46 14 86 26 89 26 3 0 10 -33 17 -72 16 -101 19 -108 41 -108 17 0 19 7 19 70 0 151 41 230 120 230 38 0 49 -8 87 -66 12 -18 13 -18 27 -1 10 14 12 26 5 45 -27 79 -55 214 -45 217 6 2 23 6 39 9 l27 6 0 340 c0 187 -1 340 -2 339 -2 0 -147 -49 -323 -108z'/%3E %3Cpath d='M7201 31013 c-18 -76 -39 -160 -46 -188 -14 -54 -34 -134 -90 -370 -43 -180 -103 -428 -150 -620 -35 -142 -99 -407 -154 -635 -16 -69 -50 -208 -75 -310 -25 -102 -59 -243 -75 -315 -17 -71 -35 -143 -40 -160 -5 -16 -25 -95 -45 -175 -50 -206 -246 -1001 -300 -1215 -25 -99 -49 -198 -55 -220 -15 -60 -155 -626 -295 -1195 -116 -470 -170 -687 -195 -785 -11 -40 -191 -771 -277 -1125 -25 -102 -50 -198 -55 -215 -5 -16 -36 -142 -69 -280 -33 -137 -69 -284 -80 -325 -11 -41 -76 -302 -145 -580 -68 -278 -139 -568 -159 -645 -51 -204 -55 -222 -76 -310 -16 -67 -229 -937 -245 -1000 -3 -11 -19 -72 -35 -135 -16 -63 -90 -362 -165 -665 -74 -302 -142 -575 -150 -605 -8 -30 -60 -237 -114 -460 -244 -990 -362 -1469 -376 -1520 -8 -30 -60 -239 -115 -465 -249 -1013 -353 -1435 -370 -1495 -10 -36 -59 -231 -109 -435 -189 -772 -362 -1473 -381 -1545 -18 -66 -173 -693 -291 -1180 -22 -91 -45 -178 -50 -195 -5 -16 -36 -142 -69 -280 -33 -137 -69 -284 -80 -325 -11 -41 -65 -259 -121 -485 -181 -740 -198 -809 -213 -865 -8 -30 -51 -201 -95 -380 -44 -179 -108 -435 -142 -570 -96 -388 -99 -402 -114 -465 -7 -33 -23 -94 -35 -136 -11 -42 -27 -105 -35 -140 -7 -35 -30 -127 -49 -204 -19 -77 -62 -250 -95 -385 -33 -135 -65 -261 -71 -280 -5 -19 -37 -147 -70 -285 -33 -137 -64 -263 -69 -280 -9 -28 -54 -209 -191 -770 -28 -115 -56 -223 -61 -240 -4 -16 -36 -142 -69 -280 -33 -137 -64 -263 -69 -280 -5 -16 -23 -86 -40 -155 -121 -496 -344 -1394 -356 -1435 -8 -27 -19 -70 -24 -95 -6 -25 -46 -191 -91 -370 -45 -179 -96 -389 -115 -468 -19 -79 -43 -176 -54 -215 -11 -40 -27 -103 -36 -142 -8 -38 -24 -104 -35 -145 -19 -72 -20 -113 -20 -1022 l0 -948 1214 0 1213 0 99 86 c54 48 128 112 163 143 36 31 127 111 203 178 76 68 142 123 146 123 9 0 21 -21 89 -150 71 -133 146 -274 174 -325 l28 -50 4795 -3 4796 -2 0 7359 0 7360 -57 10 c-171 32 -224 44 -229 52 -3 5 -11 9 -19 9 -24 0 -380 227 -383 244 -2 9 8 58 23 109 31 106 45 253 71 727 7 115 7 116 -23 170 -17 30 -47 87 -68 125 -86 159 -215 363 -308 489 -50 68 -58 84 -53 110 3 17 13 92 21 166 8 74 17 151 20 170 18 138 26 218 31 305 l7 100 52 -108 c29 -59 56 -109 60 -110 9 -2 9 -2 29 163 46 385 56 443 89 498 17 28 34 52 37 52 3 0 3 -23 1 -51 -5 -72 9 -79 55 -29 52 56 82 70 149 70 54 0 55 1 55 29 0 25 -4 29 -37 35 -21 3 -52 6 -69 6 -25 0 -34 6 -44 30 -21 51 -8 139 31 203 18 32 36 56 39 54 3 -2 32 -16 65 -32 54 -26 70 -29 160 -28 119 1 164 17 243 88 l52 47 0 973 0 973 -34 25 c-46 36 -66 83 -66 159 0 75 21 124 67 153 l32 20 0 320 0 320 -31 20 c-48 31 -68 78 -68 158 0 81 26 139 72 159 l28 13 0 333 0 332 -24 11 c-66 31 -94 183 -47 261 12 20 33 44 47 52 l24 16 0 315 0 315 -23 9 c-62 24 -97 111 -83 209 7 54 29 88 74 117 l31 20 1 317 0 316 -37 19 c-65 34 -97 132 -73 223 13 46 67 110 94 110 14 0 16 34 16 324 l0 324 -25 16 c-86 56 -85 256 1 313 l24 15 0 819 c0 451 -1 819 -3 819 -1 0 -25 8 -52 18 -28 10 -75 19 -105 21 -30 1 -56 3 -57 4 0 1 -4 32 -7 70 -11 132 -56 237 -160 370 -62 80 -222 241 -300 304 -45 36 -45 24 10 198 l38 120 0 230 c0 237 -11 350 -66 665 -10 63 -26 153 -34 200 -21 126 -39 195 -50 193 -5 -1 -13 -16 -18 -35 -59 -226 -230 -625 -367 -855 l-43 -71 -70 61 c-38 34 -133 123 -210 197 -251 241 -392 359 -511 425 -41 23 -67 30 -142 35 -82 5 -96 9 -120 32 -56 53 -319 237 -348 244 -16 3 -34 10 -40 14 -5 4 -57 13 -115 20 -82 10 -126 10 -204 1 -54 -6 -101 -10 -103 -7 -6 6 70 153 111 215 20 29 36 55 36 57 0 8 74 110 108 149 19 22 72 80 116 129 45 48 83 92 84 97 7 17 -180 10 -233 -8 -101 -35 -332 -157 -492 -260 -54 -35 -72 -41 -140 -47 -80 -7 -225 -45 -278 -74 -16 -9 -140 -88 -275 -177 -426 -280 -406 -269 -459 -266 -71 3 -179 -23 -209 -51 -46 -42 -219 -168 -230 -168 -6 0 -13 9 -17 20 -9 30 -95 110 -145 135 -25 12 -70 28 -100 35 -30 7 -95 23 -145 35 -285 70 -277 71 -475 -69 l-74 -53 -33 46 c-18 25 -33 52 -33 58 0 7 21 84 46 170 25 87 57 199 71 248 14 50 34 120 44 157 11 37 28 98 39 135 10 38 40 140 65 228 l47 160 -7 223 c-5 214 -9 252 -24 252 -4 0 -22 -62 -40 -137z m339 -1882 c29 -21 59 -91 59 -141 1 -55 -17 -107 -51 -145 -26 -30 -36 -35 -74 -35 -91 0 -138 66 -132 186 4 83 23 118 79 147 39 20 80 15 119 -12z m3485 -421 c92 -25 314 -97 337 -110 10 -6 23 -10 30 -10 7 0 25 -6 39 -14 14 -7 42 -16 62 -20 44 -8 53 -31 33 -79 -17 -43 -35 -55 -50 -35 -23 32 -81 58 -127 58 -57 0 -140 24 -199 58 -58 33 -203 136 -220 156 -17 22 2 21 95 -4z m-3705 -68 c70 -34 103 -136 74 -228 -54 -173 -234 -139 -252 47 -8 81 31 158 92 185 39 17 44 17 86 -4z m389 -11 c56 -40 80 -148 52 -233 -16 -49 -73 -98 -112 -98 -33 0 -76 24 -99 54 -108 143 25 375 159 277z m361 9 c54 -28 80 -80 80 -162 0 -75 -21 -122 -70 -155 -103 -71 -209 45 -186 201 8 53 45 102 91 122 39 17 39 17 85 -6z m345 -101 c50 -6 96 -16 103 -22 32 -25 -3 -143 -56 -187 -86 -70 -187 -4 -200 130 -5 63 12 104 41 97 12 -3 63 -11 112 -18z m401 -52 c114 -15 120 -22 85 -101 -21 -49 -69 -86 -111 -86 -67 0 -129 81 -130 168 0 43 1 43 29 37 16 -3 73 -12 127 -18z m-1801 -93 c-21 -51 -29 -38 -8 16 9 23 19 38 21 32 1 -5 -4 -27 -13 -48z m113 -247 c54 -26 90 -164 58 -224 -25 -49 -94 -103 -131 -103 -81 0 -143 121 -114 222 30 106 102 146 187 105z m390 -4 c49 -30 74 -132 56 -223 -4 -17 -21 -47 -39 -66 -28 -30 -38 -34 -82 -34 -42 0 -54 5 -82 32 -30 29 -32 36 -26 73 20 126 20 128 -3 121 -18 -6 -21 -4 -15 11 12 36 56 85 87 98 34 15 68 11 104 -12z m371 -2 c46 -32 62 -78 59 -163 -3 -68 -6 -80 -34 -115 -28 -34 -36 -38 -84 -41 -48 -3 -56 0 -86 29 -65 63 -69 196 -8 268 46 53 98 61 153 22z m398 0 c85 -62 81 -239 -7 -308 -22 -18 -101 -16 -128 3 -69 48 -85 202 -28 277 43 56 109 67 163 28z m371 2 c60 -37 83 -173 43 -251 -28 -54 -56 -72 -112 -72 -38 0 -53 6 -77 28 -53 50 -68 159 -31 236 37 80 107 103 177 59z m364 6 c27 -14 57 -63 68 -112 14 -64 -3 -139 -42 -183 -27 -31 -35 -34 -82 -34 -45 0 -57 4 -84 31 -107 105 -33 338 98 311 14 -2 33 -9 42 -13z m365 6 c41 -11 75 -71 81 -141 9 -118 -41 -194 -128 -194 -55 0 -94 29 -115 85 -38 98 3 232 77 254 33 9 42 8 85 -4z m370 0 c30 -8 69 -63 83 -115 10 -37 9 -55 -5 -107 -22 -82 -56 -113 -123 -113 -161 1 -180 292 -22 343 15 5 27 4 67 -8z m350 -70 c118 -53 128 -60 131 -94 5 -47 -16 -107 -49 -140 -26 -26 -38 -31 -78 -31 -81 0 -131 67 -131 174 0 53 24 126 42 126 4 0 43 -16 85 -35z m-2723 -493 c52 -106 8 -251 -81 -268 -33 -6 -33 -6 -33 34 0 23 4 63 9 89 5 26 15 87 22 135 l12 87 27 -22 c16 -12 35 -37 44 -55z m321 62 c56 -37 86 -146 63 -232 -32 -119 -174 -137 -230 -29 -27 52 -29 147 -5 194 38 72 117 103 172 67z m377 -6 c118 -83 71 -328 -63 -328 -131 0 -182 228 -71 320 44 36 91 39 134 8z m396 -15 c48 -46 67 -113 51 -182 -21 -92 -61 -131 -134 -131 -127 0 -170 245 -58 329 46 34 95 28 141 -16z m372 0 c45 -46 63 -113 50 -185 -12 -60 -27 -84 -68 -110 -41 -25 -103 -20 -137 12 -27 25 -55 99 -55 143 0 52 23 109 57 144 27 27 42 33 75 33 33 0 47 -6 78 -37z m393 4 c103 -96 54 -317 -70 -317 -51 0 -88 24 -110 72 -32 68 -36 102 -19 162 32 111 128 151 199 83z m371 3 c61 -54 76 -162 35 -247 -24 -50 -61 -73 -115 -73 -30 0 -44 7 -74 39 -131 138 15 403 154 281z m376 -8 c64 -64 75 -154 30 -243 -36 -70 -122 -91 -179 -44 -59 50 -77 177 -35 257 19 37 70 68 113 68 25 0 42 -9 71 -38z m381 -1 c26 -28 40 -55 48 -90 42 -194 -156 -308 -238 -138 -55 115 8 267 111 267 35 0 47 -6 79 -39z m341 27 c15 -7 39 -31 53 -53 24 -36 26 -48 23 -120 -2 -66 -7 -86 -26 -110 -31 -40 -59 -54 -104 -55 -30 0 -45 7 -72 35 -123 123 -19 371 126 303z m417 -14 c17 -14 31 -30 31 -34 0 -5 -20 -24 -45 -43 -24 -19 -72 -59 -106 -90 -34 -31 -65 -54 -70 -51 -15 9 -10 111 7 154 34 85 122 116 183 64z m-3594 -508 c38 -41 59 -112 49 -170 -8 -50 -19 -73 -52 -108 -22 -24 -34 -28 -76 -28 -57 1 -84 17 -110 68 -40 78 -28 182 29 239 28 28 40 33 80 33 41 0 52 -5 80 -34z m388 -6 c65 -77 63 -202 -4 -270 -26 -26 -38 -30 -83 -30 -57 0 -78 15 -110 77 -32 63 -16 183 31 231 23 25 39 30 90 31 37 1 46 -4 76 -39z m369 9 c53 -65 65 -175 27 -239 -32 -54 -58 -70 -113 -70 -40 0 -53 5 -74 27 -71 76 -71 207 0 281 31 32 36 33 87 29 41 -3 58 -9 73 -28z m364 6 c73 -73 73 -214 1 -292 -16 -18 -31 -23 -72 -23 -44 0 -57 5 -80 28 -15 15 -34 41 -41 59 -31 73 -6 186 51 231 40 32 108 30 141 -3z m383 0 c58 -49 76 -168 37 -243 -30 -57 -53 -72 -110 -72 -49 0 -57 3 -84 35 -29 33 -52 89 -52 128 0 47 25 109 57 142 29 30 41 35 78 35 32 0 51 -7 74 -25z m360 9 c65 -38 90 -154 52 -239 -33 -76 -46 -85 -111 -85 -48 0 -60 4 -82 28 -36 37 -48 72 -48 142 0 72 9 98 50 138 25 25 40 32 72 32 22 0 52 -7 67 -16z m417 -21 c39 -42 48 -79 42 -163 -3 -48 -10 -67 -35 -97 -29 -37 -33 -38 -93 -38 -61 0 -62 1 -92 41 -83 114 -23 294 99 294 39 0 50 -5 79 -37z m369 4 c56 -56 70 -148 35 -225 -28 -63 -55 -81 -116 -82 -47 0 -55 3 -82 34 -63 72 -62 203 3 271 28 30 39 35 80 35 40 0 52 -5 80 -33z m371 -1 c19 -19 34 -42 34 -51 0 -21 -189 -227 -201 -219 -20 12 -41 82 -41 135 0 101 53 169 131 169 36 0 49 -6 77 -34z m-3364 -43 c40 -83 29 -170 -31 -235 -21 -24 -33 -28 -77 -28 -42 0 -59 5 -81 24 l-28 24 19 34 c11 18 33 52 50 75 17 23 49 67 70 97 22 31 43 56 47 56 4 0 18 -21 31 -47z m-235 -439 c49 -37 67 -78 67 -154 -1 -105 -52 -170 -133 -170 -50 0 -96 37 -115 94 -13 37 -11 46 18 133 18 51 41 100 52 108 29 22 73 18 111 -11z m375 -4 c68 -56 86 -177 37 -256 -61 -100 -184 -82 -223 33 -21 62 -20 100 4 159 39 92 115 119 182 64z m374 11 c87 -53 99 -221 23 -299 -59 -60 -152 -38 -189 44 -68 155 45 329 166 255z m382 -1 c94 -57 95 -267 1 -315 -97 -51 -189 27 -189 159 1 95 60 176 130 176 14 0 40 -9 58 -20z m380 -6 c43 -34 64 -83 64 -155 0 -99 -52 -169 -127 -169 -67 0 -107 36 -125 112 -39 160 79 294 188 212z m372 11 c40 -21 80 -101 80 -159 0 -24 -9 -64 -19 -89 -26 -60 -62 -87 -117 -87 -36 0 -49 6 -77 34 -37 36 -47 69 -47 150 0 63 24 113 69 143 40 27 71 29 111 8z m367 0 c39 -20 60 -52 75 -115 25 -110 -34 -220 -118 -220 -85 0 -134 64 -134 173 0 74 17 115 63 152 37 28 71 32 114 10z m385 -7 c77 -54 91 -207 26 -289 -54 -67 -168 -43 -202 41 -21 52 -20 145 2 190 21 42 75 80 114 80 17 0 44 -10 60 -22z m390 -8 c27 -22 42 -47 55 -86 l17 -55 -91 -91 -92 -91 -34 34 c-135 135 2 406 145 289z m2649 7 c47 -31 69 -80 69 -150 0 -108 -49 -176 -126 -177 -51 0 -89 28 -115 84 -37 81 -19 180 42 237 38 36 83 38 130 6z m-5847 -512 c38 -35 56 -85 56 -151 0 -175 -174 -240 -241 -89 l-19 42 36 104 c20 57 38 107 41 112 2 4 26 7 52 7 37 0 54 -6 75 -25z m356 10 c33 -17 64 -70 74 -127 16 -86 -45 -193 -114 -204 -75 -12 -137 51 -147 149 -14 139 85 235 187 182z m394 -6 c32 -25 56 -69 56 -102 0 -23 -151 -217 -169 -217 -10 0 -56 51 -70 77 -16 31 -14 137 4 181 32 78 119 108 179 61z m358 10 c13 -5 34 -26 48 -46 21 -30 25 -48 25 -113 0 -68 -3 -81 -28 -117 -50 -73 -114 -83 -172 -28 -42 39 -43 23 7 203 l31 112 33 0 c18 0 43 -5 56 -11z m406 -14 c43 -36 55 -73 51 -162 -3 -58 -9 -85 -24 -105 -26 -35 -66 -58 -101 -58 -34 0 -89 41 -110 82 -19 37 -22 129 -5 180 28 84 126 116 189 63z m366 4 c114 -90 67 -329 -65 -329 -41 0 -96 41 -115 86 -18 44 -18 135 1 182 32 78 119 108 179 61z m377 5 c67 -34 94 -169 51 -251 -41 -78 -105 -102 -169 -63 -90 54 -97 233 -12 305 36 29 85 33 130 9z m375 -1 c53 -34 80 -124 63 -206 -15 -68 -72 -127 -125 -127 -131 0 -183 232 -73 325 36 30 96 34 135 8z m3034 -19 c40 -46 50 -73 50 -137 -1 -100 -60 -177 -137 -177 -49 0 -109 63 -119 125 -10 67 0 130 27 170 29 42 52 53 105 54 36 1 46 -4 74 -35z m395 3 c101 -101 46 -317 -81 -317 -34 0 -89 41 -111 83 -25 48 -22 142 5 194 26 50 62 72 116 73 30 0 45 -7 71 -33z m-6273 -459 c55 -26 95 -119 84 -196 -9 -67 -42 -118 -88 -137 -62 -24 -103 -9 -143 56 l-23 35 39 114 c22 62 44 119 50 127 14 16 47 17 81 1z m363 2 c53 -20 84 -69 92 -145 8 -82 -6 -114 -71 -164 -57 -43 -58 -43 -94 -29 -114 43 -128 253 -22 326 36 24 56 27 95 12z m1153 -10 c100 -61 94 -268 -10 -322 -31 -16 -43 -18 -77 -8 -130 35 -136 289 -9 340 36 14 60 11 96 -10z m380 3 c54 -31 77 -78 77 -158 0 -112 -47 -178 -126 -178 -84 0 -133 72 -127 187 4 81 29 129 82 152 41 18 59 17 94 -3z m358 7 c83 -32 119 -160 74 -263 -24 -54 -60 -80 -111 -80 -51 0 -86 25 -110 76 -40 90 -13 218 57 258 35 21 53 23 90 9z m392 -6 c36 -17 62 -50 62 -76 0 -27 -149 -218 -170 -218 -27 0 -48 25 -61 73 -21 80 9 174 70 214 40 27 57 28 99 7z m3021 0 c60 -30 94 -114 79 -198 -17 -92 -63 -141 -132 -139 -71 2 -115 56 -123 155 -8 78 15 137 65 171 44 30 68 33 111 11z m381 -6 c54 -37 72 -81 68 -168 -3 -64 -7 -80 -32 -112 -48 -63 -122 -70 -176 -16 -74 74 -63 225 21 291 42 33 76 34 119 5z m-4882 -26 c51 -61 54 -184 6 -253 -29 -42 -72 -60 -119 -52 -21 5 -26 10 -22 27 70 315 70 316 92 310 11 -3 30 -18 43 -32z m4206 -157 c-9 -55 -39 -111 -70 -132 -26 -17 -87 -23 -100 -10 -4 3 22 45 57 91 35 47 73 97 83 112 l19 27 9 -24 c5 -13 6 -42 2 -64z m-5529 -326 c19 -17 40 -48 46 -69 12 -38 11 -38 -47 -100 -33 -34 -74 -71 -93 -82 l-34 -21 -18 22 c-27 33 -24 82 13 188 31 92 32 93 64 93 23 0 44 -10 69 -31z m1482 11 c43 -26 65 -71 70 -145 4 -49 0 -68 -19 -104 -54 -105 -142 -112 -212 -18 -25 33 -34 138 -16 191 6 19 27 49 46 66 41 36 84 39 131 10z m390 1 c49 -30 66 -77 62 -168 -3 -62 -9 -85 -27 -111 -83 -116 -226 -37 -225 123 1 136 95 213 190 156z m363 9 c12 -8 9 -15 -20 -37 -19 -16 -63 -52 -97 -81 l-63 -53 0 33 c1 53 33 112 71 131 38 19 86 22 109 7z m3400 -5 c40 -21 70 -76 77 -138 9 -90 -27 -164 -94 -192 -43 -18 -86 -4 -125 43 -63 76 -55 207 17 271 40 35 79 40 125 16z m376 -4 c84 -51 100 -224 27 -293 -63 -60 -125 -54 -179 17 -39 52 -46 152 -15 212 40 79 103 103 167 64z m401 -2 c48 -30 67 -71 67 -154 1 -85 -21 -129 -80 -162 -36 -20 -43 -21 -79 -9 -89 30 -130 176 -76 272 41 73 104 93 168 53z m-1130 -11 c42 -47 55 -87 51 -159 -3 -49 -9 -76 -24 -96 -50 -66 -111 -84 -162 -46 -32 24 -74 92 -69 113 7 28 152 210 168 210 8 0 25 -10 36 -22z m-3979 -488 c43 -26 64 -79 64 -156 1 -67 -17 -111 -57 -142 -66 -52 -138 -32 -180 51 -77 155 43 326 173 247z m362 10 c12 -7 -5 -28 -80 -100 l-95 -90 -3 50 c-3 55 20 106 61 135 24 17 94 20 117 5z m3433 -20 c59 -52 75 -161 35 -240 -47 -91 -145 -102 -205 -23 -32 42 -43 137 -23 199 31 93 124 125 193 64z m356 17 c54 -27 87 -122 70 -203 -28 -140 -172 -176 -232 -60 -60 116 -2 276 100 276 21 0 49 -6 62 -13z m397 -18 c13 -12 31 -46 39 -73 33 -109 -15 -222 -101 -240 -80 -17 -151 63 -153 171 -1 64 40 145 83 164 35 15 105 4 132 -22z m371 5 c41 -39 55 -82 51 -160 -3 -63 -7 -77 -34 -111 -40 -49 -88 -62 -138 -38 -101 48 -115 234 -23 311 26 22 38 25 78 22 27 -3 55 -13 66 -24z m-1467 -189 c-14 -66 -56 -120 -101 -130 -17 -4 -33 -4 -36 -1 -3 3 27 49 66 102 40 52 75 93 78 91 2 -3 -1 -31 -7 -62z m116 -304 c67 -41 94 -164 53 -248 -28 -59 -62 -83 -114 -83 -75 0 -125 70 -125 175 0 134 93 213 186 156z m406 -8 c37 -33 58 -89 58 -154 0 -104 -53 -169 -138 -169 -128 0 -167 257 -49 331 38 24 98 20 129 -8z m360 10 c87 -52 100 -220 22 -298 -29 -29 -42 -35 -79 -35 -37 0 -50 6 -78 34 -34 33 -57 95 -57 151 0 41 48 133 78 150 36 19 78 19 114 -2z m376 -3 c36 -22 59 -67 68 -133 18 -132 -89 -238 -184 -181 -48 28 -66 63 -70 136 -5 83 1 108 35 148 45 53 96 63 151 30z m357 10 c15 -6 32 -16 39 -23 74 -74 64 -247 -18 -300 -29 -19 -88 -22 -117 -7 -33 18 -70 87 -72 138 -8 142 69 230 168 192z m-1858 -17 c43 -39 53 -65 53 -141 0 -84 -18 -132 -60 -162 -33 -23 -96 -26 -123 -5 -31 23 -67 78 -67 101 0 22 153 224 169 224 5 0 17 -8 28 -17z m-187 -489 c44 -38 60 -75 60 -143 0 -70 -12 -106 -47 -143 -101 -106 -248 36 -204 198 28 104 120 147 191 88z m377 0 c43 -43 56 -76 56 -144 0 -52 -5 -77 -23 -108 -22 -39 -69 -72 -103 -72 -36 0 -77 25 -103 61 -24 35 -27 50 -27 112 0 80 16 122 60 157 35 27 110 24 140 -6z m385 0 c56 -51 74 -164 38 -240 -30 -62 -54 -79 -110 -79 -82 0 -130 63 -130 170 0 69 18 113 61 149 28 24 40 27 76 23 24 -2 53 -13 65 -23z m362 5 c81 -64 89 -210 16 -292 -25 -28 -35 -32 -78 -32 -36 0 -56 6 -72 20 -75 67 -80 226 -8 291 43 40 101 45 142 13z m384 7 c69 -36 95 -172 51 -263 -48 -100 -161 -95 -216 11 -21 40 -21 139 0 188 28 66 104 95 165 64z m397 -19 c59 -59 70 -180 24 -256 -39 -65 -131 -77 -182 -23 -35 37 -47 73 -47 139 0 105 54 172 139 173 24 0 42 -9 66 -33z m-2215 -136 c0 -111 -48 -176 -130 -176 -27 0 -51 3 -55 7 -7 7 165 227 178 228 4 0 7 -26 7 -59z m122 -366 c61 -41 83 -137 52 -227 -20 -61 -52 -89 -106 -95 -57 -5 -87 12 -116 69 -44 85 -29 192 34 248 43 37 86 39 136 5z m380 -2 c76 -67 77 -227 2 -292 -59 -52 -142 -34 -183 40 -20 34 -23 52 -19 113 3 61 8 79 32 110 15 21 38 42 50 47 31 13 94 4 118 -18z m362 12 c50 -24 76 -79 76 -159 0 -109 -40 -166 -121 -174 -45 -4 -51 -2 -83 30 -80 80 -70 245 17 298 39 24 68 25 111 5z m377 -2 c36 -21 79 -104 79 -151 0 -51 -20 -107 -50 -144 -25 -30 -33 -33 -83 -33 -69 0 -101 26 -122 99 -19 62 -19 80 0 144 26 86 107 125 176 85z m397 -3 c96 -59 94 -269 -4 -315 -87 -41 -166 10 -180 117 -22 157 77 263 184 198z m393 -16 c75 -72 61 -257 -24 -300 -37 -20 -100 -13 -129 13 -56 49 -73 156 -38 237 37 87 128 111 191 50z m343 21 c50 -24 76 -79 76 -160 0 -111 -37 -165 -117 -172 -87 -9 -137 55 -136 172 0 83 22 129 73 156 42 23 62 24 104 4z m-2409 -488 c101 -101 46 -317 -81 -317 -35 0 -87 40 -108 83 -24 53 -21 152 7 202 26 46 57 65 111 65 30 0 45 -7 71 -33z m359 12 c114 -90 67 -329 -64 -329 -99 0 -162 150 -113 271 29 73 120 103 177 58z m377 -6 c41 -35 59 -79 59 -145 0 -96 -60 -178 -130 -178 -130 0 -180 247 -66 328 43 31 96 29 137 -5z m388 3 c34 -31 51 -81 51 -151 0 -76 -15 -113 -63 -149 -72 -55 -160 -11 -186 91 -21 82 -7 145 44 199 33 35 38 36 85 32 28 -3 59 -13 69 -22z m370 -3 c58 -56 76 -155 41 -228 -49 -103 -113 -123 -188 -60 -33 29 -43 45 -52 91 -16 74 0 139 45 188 28 31 39 36 79 36 36 0 52 -6 75 -27z m374 16 c13 -6 36 -29 50 -52 22 -33 27 -53 27 -104 0 -173 -150 -247 -232 -116 -30 50 -33 161 -4 215 33 61 99 84 159 57z m398 -15 c35 -30 52 -83 50 -152 -2 -75 -21 -120 -65 -150 -92 -63 -190 18 -190 158 0 73 18 116 61 149 35 27 112 24 144 -5z m-2887 -498 c22 -9 44 -30 60 -58 46 -78 31 -205 -30 -260 -20 -17 -39 -21 -90 -19 -35 1 -94 53 -94 82 0 17 26 131 49 216 14 53 45 64 105 39z m423 -31 c69 -72 69 -193 1 -270 -27 -32 -35 -35 -82 -35 -44 0 -56 4 -78 28 -40 43 -48 66 -48 145 0 86 22 130 80 160 46 23 87 14 127 -28z m360 16 c48 -35 73 -135 54 -209 -27 -97 -115 -144 -185 -97 -63 42 -89 161 -53 245 35 82 118 110 184 61z m368 2 c78 -57 85 -221 14 -292 -26 -26 -38 -31 -78 -31 -84 0 -131 60 -131 167 0 139 104 222 195 156z m385 -1 c44 -32 62 -87 58 -168 -3 -63 -7 -77 -34 -111 -54 -67 -144 -62 -191 11 -61 94 -28 249 62 287 27 12 75 3 105 -19z m368 2 c85 -55 92 -222 12 -299 -25 -24 -37 -28 -77 -27 -41 2 -53 7 -80 36 -51 55 -65 130 -38 207 34 96 110 130 183 83z m401 -4 c85 -60 76 -262 -14 -310 -93 -50 -185 32 -185 166 1 135 106 211 199 144z m371 1 c86 -61 79 -255 -10 -310 -36 -21 -91 -19 -125 6 -55 40 -80 150 -51 226 36 96 115 129 186 78z m367 3 c49 -32 64 -72 61 -161 -3 -74 -6 -85 -34 -120 -28 -34 -36 -38 -83 -41 -47 -3 -55 0 -86 31 -64 64 -70 179 -14 257 17 23 40 45 52 50 27 12 73 5 104 -16z m-2843 -480 c51 -25 76 -77 76 -159 0 -55 -5 -77 -25 -111 -30 -52 -50 -64 -103 -64 -79 0 -126 65 -126 176 0 60 4 77 24 108 25 36 70 65 102 66 10 0 33 -7 52 -16z m400 -9 c47 -31 74 -118 62 -198 -10 -68 -58 -117 -118 -124 -56 -7 -89 11 -114 60 -84 159 39 348 170 262z m381 -7 c46 -40 65 -124 49 -208 -4 -18 -24 -50 -45 -72 -37 -39 -41 -40 -88 -36 -61 6 -78 19 -104 78 -45 101 -3 242 78 263 33 9 85 -3 110 -25z m369 4 c71 -63 74 -231 5 -295 -30 -28 -95 -34 -136 -12 -100 54 -95 265 8 318 39 20 93 15 123 -11z m383 -4 c40 -37 56 -77 56 -143 1 -106 -38 -162 -120 -171 -43 -6 -53 -3 -80 20 -44 37 -56 73 -52 163 3 58 9 85 24 105 44 60 123 72 172 26z m340 22 c105 -37 122 -244 27 -319 -55 -43 -145 -16 -177 52 -19 40 -23 141 -6 184 19 50 67 91 110 92 9 1 29 -4 46 -9z m426 -17 c81 -72 74 -256 -11 -305 -67 -39 -137 -13 -172 63 -19 39 -22 59 -17 110 6 71 45 138 87 151 36 10 90 1 113 -19z m375 -6 c75 -69 78 -213 5 -286 -31 -31 -37 -33 -85 -29 -43 5 -57 11 -79 37 -54 65 -63 150 -24 228 42 83 124 105 183 50z m-3019 -3 c81 -68 62 -254 -31 -307 -26 -15 -29 -15 -35 -1 -5 14 3 221 12 284 2 14 4 31 4 38 1 19 16 15 50 -14z m191 -500 c13 -14 8 -22 -48 -75 -49 -46 -69 -59 -94 -59 -38 0 -68 25 -68 55 0 35 53 100 91 112 37 11 90 -4 119 -33z m333 32 c148 -63 118 -346 -37 -346 -44 0 -100 46 -116 96 -19 57 -9 155 20 198 20 28 67 60 98 65 1 1 17 -5 35 -13z m414 -22 c85 -64 79 -250 -11 -305 -95 -58 -188 23 -189 163 0 74 40 145 93 163 42 14 65 10 107 -21z m352 7 c49 -34 65 -68 69 -141 7 -115 -45 -190 -131 -190 -68 0 -127 78 -127 170 0 83 36 150 95 176 33 15 58 11 94 -15z m389 4 c1 -1 -17 -43 -40 -92 -24 -49 -54 -117 -68 -151 -14 -34 -28 -62 -32 -62 -4 0 -17 18 -28 40 -27 52 -28 161 -2 210 26 49 92 82 135 68 18 -6 33 -12 35 -13z m352 15 c18 0 72 -54 85 -87 20 -47 19 -137 -1 -179 -22 -46 -69 -84 -105 -84 -29 0 -29 0 -29 63 0 72 -17 236 -26 261 -7 17 30 38 54 30 8 -2 17 -4 22 -4z m373 -4 c80 -33 121 -138 91 -233 -34 -109 -127 -147 -197 -80 -91 86 -70 265 38 313 37 16 30 16 68 0z m380 -1 c55 -23 88 -73 94 -145 13 -143 -86 -240 -184 -180 -103 63 -97 266 10 319 50 25 37 24 80 6z m384 0 c77 -31 117 -134 89 -227 -24 -79 -64 -118 -121 -118 -124 2 -181 207 -87 314 13 14 62 43 79 46 2 0 20 -7 40 -15z m-2805 -515 c40 -31 58 -80 58 -158 0 -61 -4 -74 -29 -110 -41 -56 -88 -70 -145 -43 -43 20 -64 49 -76 108 -16 76 -5 134 37 182 31 37 39 41 82 41 33 0 56 -6 73 -20z m391 -6 c78 -78 72 -235 -11 -298 -31 -24 -98 -23 -132 2 -83 61 -84 230 -2 299 40 33 110 32 145 -3z m375 -3 c76 -77 64 -253 -22 -300 -88 -49 -187 30 -188 152 -1 107 52 177 134 177 38 0 52 -5 76 -29z m342 19 c0 -10 -100 -313 -106 -319 -1 -1 -12 5 -23 16 -48 45 -66 157 -37 228 25 58 61 85 117 85 27 0 49 -4 49 -10z m785 -23 c40 -40 59 -103 50 -167 -28 -203 -255 -185 -255 20 0 119 43 180 127 180 38 0 50 -5 78 -33z m385 13 c82 -58 79 -251 -5 -306 -33 -21 -86 -23 -121 -4 -86 48 -100 223 -23 300 25 24 39 30 76 30 29 0 55 -7 73 -20z m367 5 c88 -62 90 -243 3 -307 -38 -28 -105 -27 -136 3 -58 53 -79 154 -48 227 26 64 61 92 114 92 25 0 55 -7 67 -15z m-2842 -504 c17 -10 38 -34 49 -54 l18 -35 -40 -59 c-39 -57 -123 -143 -141 -143 -27 0 -36 36 -36 152 0 115 1 120 25 138 32 25 86 25 125 1z m761 0 c114 -70 85 -307 -40 -328 -82 -13 -149 63 -149 171 1 136 95 214 189 157z m364 4 c11 -13 9 -29 -8 -88 -76 -253 -73 -246 -90 -240 -108 38 -124 248 -25 322 34 25 104 28 123 6z m778 -10 c41 -35 62 -84 62 -148 0 -123 -82 -203 -172 -168 -25 9 -28 16 -28 57 0 46 17 220 26 262 7 32 72 31 112 -3z m377 -6 c79 -69 79 -215 0 -289 -35 -33 -111 -35 -145 -5 -77 68 -79 221 -3 292 47 45 98 46 148 2z m371 6 c88 -67 82 -249 -9 -306 -61 -39 -141 -7 -173 68 -22 50 -18 148 7 192 40 72 115 92 175 46z m387 0 c15 -14 27 -28 27 -31 0 -3 -19 -35 -43 -72 -24 -37 -61 -95 -83 -129 -21 -35 -43 -63 -47 -63 -17 0 -57 106 -57 150 0 55 28 119 65 148 40 31 102 30 138 -3z m-2602 -60 c22 -48 24 -123 5 -169 -13 -31 -17 -33 -77 -39 -35 -3 -65 -4 -67 -2 -2 2 7 41 22 87 14 46 30 105 36 132 6 27 13 53 16 58 9 14 45 -23 65 -67z m517 -430 l30 -25 -25 -63 c-52 -131 -105 -217 -132 -217 -49 0 -83 199 -46 270 32 62 121 79 173 35z m1131 0 c95 -81 65 -293 -46 -321 -51 -13 -115 25 -139 82 -16 39 -18 124 -4 176 23 83 124 117 189 63z m382 9 c65 -33 91 -172 49 -255 -23 -44 -71 -79 -110 -79 -68 0 -131 85 -129 176 2 136 91 210 190 158z m-574 -504 c92 -56 99 -231 13 -304 -65 -54 -165 -16 -190 72 -45 163 62 303 177 232z m380 -6 c33 -25 55 -64 68 -122 7 -33 -14 -73 -83 -159 -39 -50 -73 -56 -117 -21 -82 64 -86 222 -8 295 44 42 91 44 140 7z m780 -231 c46 -44 57 -72 57 -148 -1 -180 -94 -366 -210 -421 -46 -22 -165 -24 -213 -4 -41 17 -40 37 12 135 47 89 67 101 115 67 33 -24 50 -28 79 -18 45 15 54 134 17 226 -15 37 -14 40 16 101 18 35 37 70 42 77 17 20 54 14 85 -15z m-1326 -260 c38 -22 70 -93 71 -153 0 -63 -33 -137 -67 -150 -36 -14 -75 -13 -76 3 -3 32 11 285 16 305 6 17 21 15 56 -5z m-1923 -430 c-2 -17 5 -159 18 -355 l6 -86 -43 -6 c-24 -3 -70 -7 -101 -9 l-58 -4 0 36 c0 21 24 93 56 171 31 74 68 165 82 203 26 64 44 87 40 50z m575 -540 c4 -197 10 -406 14 -465 4 -68 2 -108 -4 -108 -5 0 -27 25 -49 55 -21 31 -58 81 -80 113 l-41 57 9 223 9 223 46 112 c56 138 61 147 77 147 10 0 14 -74 19 -357z m-983 -23 c-15 -29 -70 -28 -70 1 0 27 16 57 49 92 l26 28 3 -50 c2 -28 -2 -60 -8 -71z m2465 -225 c10 -71 19 -142 21 -157 2 -15 19 -136 38 -270 19 -134 42 -304 51 -378 25 -215 54 -380 80 -455 13 -38 49 -142 80 -230 31 -88 67 -191 80 -230 12 -38 37 -101 55 -140 58 -128 91 -281 97 -449 l6 -149 -79 62 c-173 137 -212 164 -289 201 -138 67 -283 112 -555 174 -63 15 -119 26 -125 26 -12 0 -251 76 -280 89 -11 5 -42 17 -70 27 -52 19 -121 54 -165 84 -31 22 -193 87 -263 105 -179 49 -483 109 -632 125 -226 25 -222 24 -265 73 -48 54 -93 77 -154 77 l-46 0 0 74 0 74 40 -9 c23 -5 58 -20 78 -33 41 -26 122 -104 122 -117 0 -5 4 -9 9 -9 10 0 8 82 -4 192 -7 55 -6 57 32 98 66 74 104 92 184 88 38 -2 69 0 69 4 0 4 -11 33 -25 64 -14 31 -25 62 -25 69 0 7 11 24 25 39 29 32 32 46 8 46 -44 -1 -106 -30 -198 -96 -160 -113 -223 -154 -237 -154 -8 0 -18 -4 -24 -9 -9 -9 -90 -25 -179 -36 -45 -6 -194 7 -253 22 -19 4 -102 108 -102 127 0 4 33 6 74 6 91 0 201 22 253 51 98 54 193 144 243 229 64 108 82 184 85 343 1 75 4 140 7 142 3 3 58 0 122 -6 l116 -12 0 -223 c0 -123 4 -224 9 -224 4 0 21 10 37 23 15 12 46 34 69 48 l40 26 15 -61 15 -61 77 2 c75 3 77 2 80 -22 3 -22 17 -7 98 100 52 69 96 122 97 118 1 -4 5 -43 8 -86 4 -49 11 -77 18 -74 6 2 29 37 52 78 23 41 75 135 117 209 42 74 108 194 148 265 73 131 97 168 87 130 -4 -11 -11 -83 -17 -160 -6 -77 -15 -194 -20 -260 -5 -66 -10 -138 -10 -160 l0 -40 25 30 c13 17 24 34 25 39 0 5 15 27 33 50 18 23 45 59 59 81 15 22 59 85 97 140 39 55 88 125 109 155 85 122 102 146 122 170 l21 25 -6 -65 c-6 -72 -31 -827 -48 -1483 -3 -133 -6 -140 108 218 114 357 118 367 160 460 20 44 45 100 56 124 23 49 117 279 162 391 30 78 70 211 102 343 11 43 22 72 26 65 4 -7 15 -71 24 -143z m-2345 -261 c0 -66 -36 -197 -77 -284 -40 -84 -132 -183 -205 -222 -65 -34 -165 -32 -241 6 -92 46 -207 194 -193 249 3 12 30 46 59 75 l55 54 23 -47 c27 -53 80 -95 120 -95 59 0 104 102 97 217 l-3 58 100 7 c55 4 127 12 160 17 109 16 105 17 105 -35z m-1494 -891 c18 -28 28 -9 32 62 6 96 30 86 110 -48 32 -54 118 -170 127 -171 6 0 11 22 13 49 1 28 5 56 7 63 3 8 30 -17 67 -60 34 -40 66 -74 70 -76 5 -2 8 -15 8 -28 l0 -24 -300 0 -300 0 0 174 c0 95 -3 202 -6 237 l-7 64 84 -112 c46 -61 89 -119 95 -130z m-308 -1151 c88 -70 171 -127 327 -227 28 -17 99 -64 160 -103 90 -59 116 -72 150 -72 22 0 96 -7 165 -15 332 -39 492 -76 675 -157 39 -17 79 -34 90 -39 84 -34 287 -120 332 -140 24 -10 45 -19 49 -19 5 0 83 -32 169 -70 49 -21 97 -41 190 -80 55 -23 118 -50 140 -59 22 -10 72 -31 110 -46 39 -15 97 -40 130 -55 77 -35 105 -44 105 -33 0 5 -43 46 -96 92 -52 46 -93 85 -91 87 4 4 60 -21 285 -127 57 -27 105 -49 107 -49 6 0 110 -48 249 -115 69 -33 167 -91 230 -138 116 -84 256 -203 256 -218 0 -5 -124 -9 -275 -9 l-274 0 -423 140 c-233 78 -432 145 -443 150 -11 5 -231 79 -490 165 -258 86 -478 160 -487 166 -10 5 -23 9 -30 9 -7 0 -43 12 -81 26 -47 18 -114 60 -212 133 -79 58 -177 131 -219 161 -42 30 -96 69 -119 86 -23 17 -89 63 -147 102 -58 40 -141 97 -185 128 -44 30 -141 97 -215 148 -105 72 -143 104 -173 147 -43 62 -70 109 -62 109 3 0 49 -35 103 -78z'/%3E %3Cpath d='M11314 30227 l-27 -23 16 -85 c9 -46 30 -160 47 -254 18 -93 35 -181 39 -195 5 -19 29 -36 101 -72 52 -26 99 -47 104 -48 5 0 5 19 2 43 -4 23 -11 74 -16 112 -5 39 -16 114 -25 169 -44 290 -144 436 -241 353z'/%3E %3Cpath d='M12848 28697 c-48 -17 -58 -25 -58 -44 0 -25 41 -281 65 -403 8 -41 22 -127 31 -190 10 -63 21 -119 26 -124 4 -6 8 169 8 387 0 218 -3 397 -7 396 -5 0 -34 -10 -65 -22z'/%3E %3Cpath d='M12884 18166 c-18 -17 -38 -35 -45 -41 -101 -74 -105 -81 -41 -76 21 1 57 -4 80 -12 l42 -15 0 89 c0 49 -1 88 -2 88 -2 -1 -17 -16 -34 -33z'/%3E %3C/g%3E %3C/svg%3E"); }
