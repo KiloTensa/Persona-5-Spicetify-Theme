@@ -5,6 +5,9 @@
   "readme": "README.md",
   "usercss": "user.css",
   "schemes": "color.ini",
+  "include": [
+    "https://github.com/KiloTensa/Persona-5-Spicetify-Theme/main/theme.js"
+    ],
   "branch": "main",
   "authors": [
     {
