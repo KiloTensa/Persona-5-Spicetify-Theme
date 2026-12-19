@@ -11,7 +11,6 @@ built around crimson backdrops, ink blacks, crisp whites, electric cyan highligh
 - SVG artwork
 - Optimized for both fullscreen and windowed modes
 
-![Preview](P5preview2.png)
 ![Preview](P5preview3.png)
 
 ## 📦 Installation
