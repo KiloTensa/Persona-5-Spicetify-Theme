@@ -1,0 +1,16 @@
+{
+  "name": "Persona 5 Royal Theme",
+  "description": "A high-contrast Persona 5 Royal inspired theme for Spotify desktop.",
+  "preview": "P5preview.png",
+  "readme": "README.md",
+  "usercss": "user.css",
+  "schemes": "color.ini",
+  "branch": "main",
+  "authors": [
+    {
+      "name": "KiloTensa",
+      "url": "https://github.com/KiloTensa"
+    }
+  ],
+  "tags": ["dark", "minimal", "custom", "inspired", "high contrast", "gaming"]
+}
